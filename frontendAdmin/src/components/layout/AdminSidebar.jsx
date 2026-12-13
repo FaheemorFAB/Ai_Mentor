@@ -1,17 +1,28 @@
-import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import Flaticon from "../common/Flaticon";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  BookOpen,
+  ChevronRight,
+  CreditCard,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquare,
+  Settings,
+  Users,
+  Flag,
+  X,
+  LogOut,
+} from "lucide-react";
 import { NAV_ITEMS } from "../../constants/adminNavigation";
-import { useTheme } from "../../context/ThemeContext";
 
 const ICONS = {
-  dashboard: "apps",
-  courses: "book-alt",
-  users: "users",
-  enrollments: "graduation-cap",
-  payments: "credit-card",
-  reports: "flag",
-  discussions: "comment-alt",
+  dashboard: LayoutDashboard,
+  courses: BookOpen,
+  users: Users,
+  enrollments: GraduationCap,
+  payments: CreditCard,
+  reports: Flag,
+  discussions: MessageSquare,
 };
 
 function AdminSidebar({
@@ -20,144 +31,162 @@ function AdminSidebar({
   mobileOpen = false,
   onMobileClose,
   collapsed = false,
-  onNavigate,
-  onLogoutClick,
-  previewUser = null,
+  onToggleCollapsed,
 }) {
   const navigate = useNavigate();
-  const isDark = Boolean(useTheme()?.isDark);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  const user = useMemo(() => {
-    if (previewUser) return previewUser;
-    try {
-      const raw = localStorage.getItem("user");
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, [previewUser]);
+  // Keep mobile drawer expanded even when desktop sidebar is collapsed.
+  const isCompact = collapsed && !mobileOpen;
 
-  const displayName = user?.name || user?.email?.split("@")[0] || "Super Admin";
-  const roleLabel = user?.role || "Super Admin";
-  const avatarUrl =
-    user?.avatar_url ||
-    `https://api.dicebear.com/8.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
+  const confirmLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setShowLogoutConfirm(false);
+    navigate("/login", { replace: true });
+  };
 
-  const handleNav = (id) => {
-    onPageChange?.(id);
-    if (onNavigate) {
-      onNavigate(id);
-    } else {
-      navigate(`/${id}`);
-    }
+  const openSettings = () => {
+    onPageChange("settings");
+    navigate("/settings");
     onMobileClose?.();
   };
 
   return (
     <>
+      {/* Mobile Overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] lg:hidden"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-md lg:hidden"
           onClick={onMobileClose}
           aria-hidden="true"
         />
       )}
 
       <aside
-        aria-label="Admin navigation"
-        className={`fixed top-0 left-0 z-[70] h-screen flex flex-col border-r transition-all duration-300 ease-out lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } ${collapsed ? "lg:w-20" : "lg:w-64"} w-72 ${
-          isDark
-            ? "bg-[#18181b] border-zinc-800 text-zinc-100"
-            : "bg-white border-slate-200 text-slate-900"
-        }`}
+        className={`
+          fixed top-0 left-0 z-[70] h-screen flex flex-col
+          bg-[#0F172A] dark:bg-[#0B1120]
+          border-r border-slate-800/80
+          transition-all duration-300 ease-out
+          lg:translate-x-0
+          ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+          ${isCompact ? "lg:w-24" : "lg:w-80"} w-80
+        `}
       >
-        <div
-          className={`h-16 px-4 flex items-center justify-between border-b shrink-0 ${
-            isDark ? "border-zinc-800" : "border-slate-200"
-          }`}
+        {/* Collapse Toggle */}
+        <button
+          onClick={onToggleCollapsed}
+          className="hidden lg:flex absolute -right-5 top-8 w-10 h-10
+            bg-slate-900 border border-slate-800 rounded-xl
+            items-center justify-center hover:bg-blue-500/20
+            hover:border-blue-500/30 hover:text-blue-400
+            transition-all shadow-xl z-[80]"
+          type="button"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
-          {collapsed && (
-            <button
-              type="button"
-              onClick={() => handleNav("dashboard")}
-              aria-label="UptoSkills Admin Dashboard"
-              className="hidden lg:flex mx-auto items-center justify-center w-9 h-9 rounded-lg"
-            >
-              <img src="/US.png" alt="UptoSkills" className="h-7 w-7 object-contain rounded-md" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleNav("dashboard")}
-            className={`${collapsed ? "flex lg:hidden" : "flex"} items-center gap-2.5 text-left min-w-0`}
+          <ChevronRight
+            className={`w-5 h-5 transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`}
+            strokeWidth={2.5}
+          />
+        </button>
+
+        {/* Brand Header */}
+        <div className="h-16 px-4 flex items-center justify-center border-b border-slate-800/50 shrink-0">
+          <Link
+            to="/dashboard"
+            onClick={() => {
+              onPageChange("dashboard");
+              onMobileClose?.();
+            }}
+            className="flex items-center justify-center gap-3"
           >
-            <img src="/upto.png" alt="UptoSkills" className="h-7 w-auto shrink-0" />
-          </button>
+            <img src="/upto.png" alt="UptoSkills" className="h-9 w-auto" />
+            {!isCompact && <span className="text-xl font-bold text-white">UPTOSKILLS</span>}
+          </Link>
 
           <button
             onClick={onMobileClose}
-            aria-label="Close navigation menu"
-            className={`lg:hidden w-9 h-9 rounded-lg border flex items-center justify-center transition-colors ${
-              isDark
-                ? "border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
+            className="lg:hidden ml-auto w-9 h-9 rounded-xl border
+              border-slate-700 bg-slate-900/60 hover:bg-slate-800
+              transition-colors"
             type="button"
+            aria-label="Close sidebar"
           >
-            <Flaticon name="cross" className="text-sm" />
+            <X className="w-4 h-4 mx-auto text-slate-300" />
           </button>
         </div>
 
+        {/* Navigation */}
         <nav
           className={`mt-4 px-3 flex-1 scrollbar-hide ${
-            collapsed ? "overflow-y-auto lg:overflow-visible" : "overflow-y-auto"
+            isCompact ? "overflow-visible" : "overflow-y-auto"
           }`}
         >
           <div className="space-y-1.5 pb-6">
             {NAV_ITEMS.map(([id, label]) => {
-              const iconName = ICONS[id] || "apps";
+              const Icon = ICONS[id] || LayoutDashboard;
               const active = page === id;
 
               return (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => handleNav(id)}
-                  aria-current={active ? "page" : undefined}
-                  title={collapsed ? label : undefined}
-                  className={`group relative w-full flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
-                    collapsed ? "gap-3 lg:justify-center lg:gap-0" : "gap-3"
-                  } ${
-                    active
-                      ? isDark
-                        ? "bg-blue-600 text-white"
-                        : "bg-blue-600 text-white"
-                      : isDark
-                        ? "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  }`}
-                >
-                  <Flaticon
-                    name={iconName}
-                    className={`text-base shrink-0 ${
+                  onClick={() => {
+                    onPageChange(id);
+                    navigate(`/${id}`);
+                    onMobileClose?.();
+                  }}
+                  className={`
+                    group relative w-full flex items-center gap-3
+                    px-3 py-2.5 rounded-xl text-sm font-medium
+                    transition-all duration-200
+                    ${isCompact ? "justify-center" : "justify-start"}
+                    ${
                       active
-                        ? "text-white"
-                        : isDark
-                          ? "text-zinc-400 group-hover:text-zinc-100"
-                          : "text-slate-500 group-hover:text-slate-900"
-                    }`}
-                  />
-                  <span className={collapsed ? "truncate lg:hidden" : "truncate"}>{label}</span>
-
-                  {collapsed && (
+                        ? "bg-gradient-to-r from-blue-600/35 via-blue-600/15 to-transparent text-white"
+                        : "text-slate-300 hover:text-white hover:bg-slate-800/50"
+                    }
+                  `}
+                  aria-current={active ? "page" : undefined}
+                  title={isCompact ? label : undefined}
+                >
+                  {/* Active Indicator */}
+                  {active && (
                     <div
-                      className={`hidden lg:block absolute left-full ml-3 px-2.5 py-1.5 text-xs font-semibold rounded-md opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg z-50 border ${
-                        isDark
-                          ? "bg-zinc-900 text-zinc-100 border-zinc-700"
-                          : "bg-slate-900 text-white border-slate-800"
-                      }`}
+                      className="absolute left-0 top-1/2 -translate-y-1/2
+                        w-1 h-8 bg-blue-500 rounded-r-full
+                        shadow-[0_0_12px_#3b82f6]"
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Icon Badge */}
+                  <div
+                    className={`
+                      flex-shrink-0 w-9 h-9 rounded-lg
+                      flex items-center justify-center
+                      transition-colors duration-200
+                      ${active ? "bg-white/10" : "bg-slate-800/50 group-hover:bg-slate-700/70"}
+                    `}
+                  >
+                    <Icon
+                      className={`w-5 h-5 ${active ? "text-white" : "text-slate-400"}`}
+                      strokeWidth={2}
+                    />
+                  </div>
+
+                  {/* Navigation Label */}
+                  {!isCompact && <span className="truncate">{label}</span>}
+
+                  {/* Collapsed Tooltip */}
+                  {isCompact && (
+                    <div
+                      className="absolute left-full ml-3 px-3 py-1.5
+                        bg-slate-900 border border-slate-800 rounded-lg
+                        shadow-xl text-white text-sm font-medium
+                        whitespace-nowrap opacity-0 group-hover:opacity-100
+                        pointer-events-none transition-all z-50"
                     >
                       {label}
                     </div>
@@ -168,82 +197,106 @@ function AdminSidebar({
           </div>
         </nav>
 
-        <div
-          className={`p-3 border-t space-y-2 shrink-0 ${
-            isDark ? "border-zinc-800" : "border-slate-200"
-          }`}
-        >
+        {/* Footer */}
+        <div className="p-3 border-t border-slate-800/50 space-y-3 shrink-0">
+          {/* Super Admin Profile Card */}
           <div
-            className={`rounded-lg border transition-colors ${
-              collapsed
-                ? "p-2.5 flex items-center gap-2.5 lg:p-1.5 lg:justify-center lg:gap-0"
-                : "p-2.5 flex items-center gap-2.5"
-            } ${isDark ? "bg-zinc-900 border-zinc-800" : "bg-slate-50 border-slate-200"}`}
+            className={`flex items-center gap-3 p-3 bg-slate-900/60
+              rounded-xl border border-slate-800/50
+              ${isCompact ? "flex-col" : ""}`}
           >
-            <img
-              src={avatarUrl}
-              className={`w-8 h-8 rounded-lg object-cover shrink-0 border ${
-                isDark ? "border-zinc-700" : "border-slate-200"
-              }`}
-              alt={displayName}
-            />
             <div
-              className={
-                collapsed ? "flex-1 min-w-0 text-left lg:hidden" : "flex-1 min-w-0 text-left"
-              }
+              className="w-10 h-10 rounded-full bg-orange-500
+              flex items-center justify-center text-white
+              font-bold text-sm flex-shrink-0"
             >
-              <p
-                className={`text-xs font-semibold truncate uppercase tracking-tight ${
-                  isDark ? "text-zinc-100" : "text-slate-900"
-                }`}
-              >
-                {displayName}
-              </p>
-              <p
-                className={`text-[10px] font-medium truncate uppercase tracking-wider ${
-                  isDark ? "text-zinc-400" : "text-slate-500"
-                }`}
-              >
-                {roleLabel}
-              </p>
+              SA
             </div>
+
+            {!isCompact && (
+              <div className="flex-1 min-w-0 text-left">
+                <p className="text-sm font-semibold text-white truncate">SUPER ADMIN</p>
+                <p className="text-xs text-slate-400 truncate">Administrator</p>
+              </div>
+            )}
+
             <button
+              onClick={openSettings}
               type="button"
-              onClick={() => handleNav("settings")}
-              aria-label="Account settings"
+              className="p-2 text-slate-400 hover:text-white
+                rounded-lg hover:bg-slate-800/50 transition-colors"
+              aria-label="Settings"
               title="Settings"
-              className={`${
-                collapsed ? "w-8 h-8 flex lg:hidden" : "w-8 h-8 flex"
-              } rounded-lg items-center justify-center transition-colors shrink-0 ${
-                isDark
-                  ? "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
-                  : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/70"
-              }`}
             >
-              <Flaticon name="settings" className="text-base" />
+              <Settings className="w-4 h-4" strokeWidth={2.5} />
             </button>
           </div>
 
-          {onLogoutClick && (
-            <button
-              type="button"
-              onClick={onLogoutClick}
-              aria-label="Logout"
-              title={collapsed ? "Logout" : undefined}
-              className={`w-full flex items-center rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-                collapsed ? "justify-center gap-2 lg:gap-0" : "justify-center gap-2"
-              } ${
-                isDark
-                  ? "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-              }`}
-            >
-              <Flaticon name="exit" className="text-sm shrink-0" />
-              <span className={collapsed ? "lg:hidden" : undefined}>Logout</span>
-            </button>
-          )}
+          {/* Dedicated Logout Button */}
+          <button
+            onClick={() => setShowLogoutConfirm(true)}
+            type="button"
+            className={`
+              w-full flex items-center gap-2
+              ${isCompact ? "justify-center p-2.5" : "justify-center px-4 py-2.5"}
+              rounded-xl border border-slate-800
+              bg-slate-900/60
+              hover:bg-red-500/10 hover:border-red-500/30
+              text-slate-300 hover:text-red-400
+              font-medium text-sm transition-all duration-200
+            `}
+            aria-label="Logout"
+            title="Logout"
+          >
+            <LogOut className="w-5 h-5" strokeWidth={2.5} />
+            {!isCompact && <span>Logout</span>}
+          </button>
         </div>
       </aside>
+
+      {/* Logout Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center
+            justify-center bg-black/60 backdrop-blur-sm px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-title"
+        >
+          <div
+            className="bg-card border border-border/50
+            rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center"
+          >
+            <LogOut className="w-10 h-10 text-red-500 mx-auto mb-4" />
+
+            <h3 id="logout-title" className="text-sm font-bold text-main mb-2">
+              Logout
+            </h3>
+
+            <p className="text-xs text-muted mb-6">Are you sure you want to logout?</p>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                type="button"
+                className="flex-1 py-3 rounded-xl text-sm font-medium
+                  border border-border hover:bg-canvas-alt transition-all"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={confirmLogout}
+                type="button"
+                className="flex-1 py-3 rounded-xl text-sm font-medium
+                  bg-red-500 text-white hover:bg-red-600 transition-all"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -1,102 +1,68 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  ShieldCheck,
+  User,
+  X,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import Flaticon from "../components/common/Flaticon";
 import Themetoggle from "../components/common/ThemeToggle";
-import { NAV_ITEMS } from "../constants/adminNavigation";
-import { useTheme } from "../context/ThemeContext";
 import { callApi } from "../utils/api";
 
-const EXTRA_SEARCH_ITEMS = [
-  ["profile", "Profile Settings"],
-  ["settings", "Account & Password Settings"],
+const QUICK_JUMP_PAGES = [
+  { label: "Dashboard", path: "/dashboard" },
+  { label: "Courses", path: "/courses" },
+  { label: "Users", path: "/users" },
+  { label: "Enrollments", path: "/enrollments" },
+  { label: "Payments", path: "/payments" },
+  { label: "Reports", path: "/reports" },
+
+  { label: "Discussion Reviews", path: "/discussions" },
 ];
 
 const Header = ({
-  title,
   onMenuClick,
-  collapsed = false,
-  onToggleCollapsed,
+  onToggleSidebar,
+  sidebarCollapsed,
   searchQuery = "",
   onSearchChange,
-  onNavigate,
-  notificationsOverride = null,
-  previewUser = null,
-  logoutOpen = false,
-  onOpenLogout,
-  onCloseLogout,
-  onPreviewLogout,
 }) => {
   const navigate = useNavigate();
-  const isDark = Boolean(useTheme()?.isDark);
-  const isPreviewMode = Array.isArray(notificationsOverride);
-
+  const [showQuickJump, setShowQuickJump] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [internalLogoutConfirm, setInternalLogoutConfirm] = useState(false);
-  const [notifications, setNotifications] = useState(() => notificationsOverride || []);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const [notifError, setNotifError] = useState("");
   const [internalSearchQuery, setInternalSearchQuery] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
-
   const dropdownRef = useRef(null);
   const notificationRef = useRef(null);
-  const searchRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  const showLogoutConfirm = logoutOpen || internalLogoutConfirm;
-  const openLogoutModal = () => {
-    setDropdownOpen(false);
-    if (onOpenLogout) {
-      onOpenLogout();
-    } else {
-      setInternalLogoutConfirm(true);
-    }
-  };
-  const closeLogoutModal = () => {
-    setInternalLogoutConfirm(false);
-    onCloseLogout?.();
-  };
-
   const user = useMemo(() => {
-    if (previewUser) return previewUser;
     try {
       const raw = localStorage.getItem("user");
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
-  }, [previewUser]);
+  }, []);
 
-  const displayName = user?.name || user?.email?.split("@")[0] || "Super Admin";
+  const displayName = user?.name || user?.email?.split("@")[0] || "Admin";
   const avatarUrl =
     user?.avatar_url ||
     `https://api.dicebear.com/8.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
   const unreadCount = notifications.filter((item) => item.unread).length;
   const effectiveSearchQuery =
     typeof onSearchChange === "function" ? searchQuery : internalSearchQuery;
-
-  const searchResults = useMemo(() => {
-    const query = effectiveSearchQuery.trim().toLowerCase();
-    const allItems = [...NAV_ITEMS, ...EXTRA_SEARCH_ITEMS].map(([id, label]) => ({
-      id,
-      label,
-    }));
-    if (!query) return allItems.slice(0, 5);
-    return allItems.filter(
-      (item) => item.label.toLowerCase().includes(query) || item.id.toLowerCase().includes(query),
-    );
-  }, [effectiveSearchQuery]);
-
-  const navigateToPage = (id) => {
-    if (onNavigate) {
-      onNavigate(id);
-    } else {
-      navigate(`/${id}`);
-    }
-    setDropdownOpen(false);
-    setSearchFocused(false);
-  };
 
   const formatRelativeTime = (isoDate) => {
     if (!isoDate) return "just now";
@@ -111,16 +77,17 @@ const Header = ({
       const mins = Math.max(1, Math.floor(diffMs / minute));
       return `${mins}m ago`;
     }
+
     if (diffMs < day) {
       const hrs = Math.floor(diffMs / hour);
       return `${hrs}h ago`;
     }
+
     const days = Math.floor(diffMs / day);
     return `${days}d ago`;
   };
 
-  const fetchNotifications = useCallback(async () => {
-    if (isPreviewMode) return;
+  const fetchNotifications = async () => {
     try {
       setNotifLoading(true);
       const response = await callApi("/admin/notifications");
@@ -132,7 +99,7 @@ const Header = ({
     } finally {
       setNotifLoading(false);
     }
-  }, [isPreviewMode]);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -142,46 +109,32 @@ const Header = ({
       if (notificationRef.current && !notificationRef.current.contains(event.target)) {
         setNotifOpen(false);
       }
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
-        setSearchFocused(false);
-      }
     };
-    const handleKeyDown = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-        setSearchFocused(true);
-      } else if (event.key === "Escape") {
-        setDropdownOpen(false);
-        setNotifOpen(false);
-        setSearchFocused(false);
-        searchInputRef.current?.blur();
-      }
-    };
-
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   useEffect(() => {
-    if (isPreviewMode) {
-      setNotifications(notificationsOverride);
-      return undefined;
-    }
     fetchNotifications();
     const timer = setInterval(fetchNotifications, 60000);
     return () => clearInterval(timer);
-  }, [isPreviewMode, notificationsOverride, fetchNotifications]);
+  }, []);
+  useEffect(() => {
+    const handleSearchShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleSearchShortcut);
+
+    return () => {
+      document.removeEventListener("keydown", handleSearchShortcut);
+    };
+  }, []);
 
   const markAllRead = async () => {
-    if (isPreviewMode) {
-      setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
-      return;
-    }
     try {
       await callApi("/admin/notifications/mark-all-read", { method: "PATCH" });
       setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
@@ -191,10 +144,6 @@ const Header = ({
   };
 
   const clearAll = async () => {
-    if (isPreviewMode) {
-      setNotifications([]);
-      return;
-    }
     try {
       await callApi("/admin/notifications/clear", { method: "DELETE" });
       setNotifications([]);
@@ -204,14 +153,12 @@ const Header = ({
   };
 
   const handleNotificationClick = async (notification) => {
-    if (!isPreviewMode) {
-      try {
-        if (notification.unread) {
-          await callApi(`/admin/notifications/${notification.id}/read`, { method: "PATCH" });
-        }
-      } catch (error) {
-        setNotifError(error.message || "Unable to update notification");
+    try {
+      if (notification.unread) {
+        await callApi(`/admin/notifications/${notification.id}/read`, { method: "PATCH" });
       }
+    } catch (error) {
+      setNotifError(error.message || "Unable to update notification");
     }
 
     setNotifications((prev) =>
@@ -221,219 +168,139 @@ const Header = ({
   };
 
   const confirmLogout = () => {
-    if (onPreviewLogout) {
-      closeLogoutModal();
-      onPreviewLogout();
-      return;
-    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-    closeLogoutModal();
+    setShowLogoutConfirm(false);
+    setDropdownOpen(false);
     navigate("/login", { replace: true });
   };
 
-  const controlSurface = isDark
-    ? "border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800"
-    : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100";
-
-  const popoverSurface = isDark
-    ? "bg-[#1f1f23] border-zinc-800 text-zinc-100 shadow-xl shadow-black/40"
-    : "bg-white border-slate-200 text-slate-900 shadow-xl shadow-slate-900/10";
-
   return (
     <>
-      <header
-        className={`h-16 border-b px-4 md:px-6 sticky top-0 z-50 backdrop-blur-md transition-colors ${
-          isDark
-            ? "bg-[#18181b]/95 border-zinc-800 text-zinc-100"
-            : "bg-white/95 border-slate-200 text-slate-900"
-        }`}
-      >
-        <div className="h-full flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+      <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 sticky top-0 z-50">
+        <div className="flex flex-wrap items-center justify-between max-w-400 mx-auto">
+          <div className="flex items-center space-x-4">
             <button
-              className={`lg:hidden w-9 h-9 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${controlSurface}`}
+              className="lg:hidden p-2 rounded-xl bg-card border border-border hover:bg-canvas-alt transition-all"
               onClick={onMenuClick}
               type="button"
-              aria-label="Open navigation menu"
             >
-              <Flaticon name="menu-burger" className="text-base" />
+              <Menu className="w-5 h-5 text-muted" />
             </button>
-
-            {onToggleCollapsed && (
-              <button
-                className={`hidden lg:inline-flex w-9 h-9 rounded-lg border items-center justify-center transition-colors shrink-0 ${controlSurface}`}
-                onClick={onToggleCollapsed}
-                type="button"
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                <Flaticon name={collapsed ? "sidebar-flip" : "sidebar"} className="text-base" />
-              </button>
-            )}
-
-            <h1 className="text-base sm:text-lg font-bold tracking-tight truncate lg:hidden">
-              {title}
-            </h1>
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="hidden lg:flex w-9 h-9 rounded-full border border-slate-800 bg-slate-900/80 hover:bg-slate-800 items-center justify-center transition-all"
+            >
+              {sidebarCollapsed ? (
+                <ChevronRight className="w-5 h-5 text-white" />
+              ) : (
+                <ChevronLeft className="w-5 h-5 text-white" />
+              )}
+            </button>
           </div>
 
-          <div className="flex-1 max-w-md hidden sm:block relative" ref={searchRef}>
+          <div className="relative order-3 basis-full max-w-none mx-0 mt-3 md:order-none md:basis-auto md:flex-1 md:max-w-md md:mx-8 md:mt-0">
             <div className="relative group">
-              <Flaticon
-                name="search"
-                className={`text-sm absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-                  isDark
-                    ? "text-zinc-400 group-focus-within:text-zinc-200"
-                    : "text-slate-400 group-focus-within:text-slate-700"
-                }`}
-              />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-teal-500 transition-colors w-4 h-4" />
               <input
-                ref={searchInputRef}
                 type="text"
+                ref={searchInputRef}
                 placeholder="Search users, courses, or anything..."
+                title="Search users, courses, or anything... (Ctrl+K)"
                 value={effectiveSearchQuery}
-                onFocus={() => setSearchFocused(true)}
                 onChange={(event) => {
                   const value = event.target.value;
-                  setSearchFocused(true);
+                  setShowQuickJump(value.trim().length > 0);
                   if (typeof onSearchChange === "function") {
                     onSearchChange(value);
                     return;
                   }
                   setInternalSearchQuery(value);
                 }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && searchResults.length > 0) {
-                    event.preventDefault();
-                    navigateToPage(searchResults[0].id);
-                  }
-                }}
-                className={`w-full pl-10 pr-16 py-2 rounded-full border text-xs sm:text-sm outline-none transition-colors ${
-                  isDark
-                    ? "bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-600"
-                    : "bg-slate-100/80 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white"
-                }`}
+                className="w-full pl-12 pr-16 py-2.5 bg-canvas border border-border rounded-2xl text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all outline-none"
               />
-              <kbd
-                className={`hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                  isDark
-                    ? "bg-zinc-800 border-zinc-700 text-zinc-400"
-                    : "bg-white border-slate-200 text-slate-500"
-                }`}
-              >
-                ⌘K
-              </kbd>
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted border border-border rounded-md px-2 py-1 pointer-events-none">
+                Ctrl K
+              </span>
             </div>
-
-            {searchFocused && (
-              <div
-                className={`absolute left-0 right-0 mt-2 rounded-lg border p-1.5 z-50 ${popoverSurface}`}
-              >
-                {searchResults.length === 0 ? (
-                  <p
-                    className={`px-3 py-2.5 text-xs ${isDark ? "text-zinc-400" : "text-slate-500"}`}
+            {showQuickJump && effectiveSearchQuery.trim() && (
+              <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-lg z-[120] overflow-hidden">
+                {QUICK_JUMP_PAGES.filter((item) =>
+                  item.label.toLowerCase().includes(effectiveSearchQuery.trim().toLowerCase()),
+                ).map((item) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => {
+                      navigate(item.path);
+                      setShowQuickJump(false);
+                      setInternalSearchQuery("");
+                    }}
+                    className="w-full text-left px-4 py-3 text-sm hover:bg-canvas-alt transition-colors"
                   >
-                    No matching sections found.
-                  </p>
-                ) : (
-                  <div className="space-y-0.5">
-                    {searchResults.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => navigateToPage(item.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition-colors ${
-                          isDark
-                            ? "text-zinc-200 hover:bg-zinc-800 hover:text-white"
-                            : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                        <Flaticon name="arrow-right" className="text-xs opacity-60" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                    {item.label}
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center space-x-5">
             <div className="relative" ref={notificationRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifOpen((prev) => !prev);
-                  setDropdownOpen(false);
-                }}
-                aria-label="Notifications"
-                aria-expanded={notifOpen}
-                className={`relative w-9 h-9 rounded-lg border flex items-center justify-center transition-colors ${controlSurface}`}
+              <div
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className="relative cursor-pointer p-2.5 hover:bg-canvas-alt rounded-xl transition-all group"
               >
-                <Flaticon name="bell" className="text-base" />
+                <Bell className="w-5 h-5 text-muted group-hover:rotate-12 transition-transform" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-md flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-full border-2 border-card flex items-center justify-center text-[10px] font-black text-white">
                     {unreadCount}
                   </span>
                 )}
-              </button>
+              </div>
 
               {notifOpen && (
-                <div
-                  className={`fixed md:absolute right-4 left-4 md:right-0 md:left-auto mt-3 md:w-96 rounded-xl border z-[110] overflow-hidden ${popoverSurface}`}
-                >
-                  <div
-                    className={`p-4 border-b flex items-center justify-between ${
-                      isDark ? "border-zinc-800 bg-zinc-900" : "border-slate-200 bg-slate-50"
-                    }`}
-                  >
+                <div className="fixed md:absolute right-4 left-4 md:right-0 md:left-auto mt-4 md:w-96 bg-card border border-border/50 rounded-4xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] z-[110] overflow-hidden">
+                  <div className="p-6 bg-linear-to-br from-teal-500/10 via-blue-500/5 to-transparent border-b border-border/50 flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-bold">Notifications</h4>
-                      <p
-                        className={`text-[11px] font-medium mt-0.5 ${
-                          isDark ? "text-zinc-400" : "text-slate-500"
-                        }`}
-                      >
+                      <h4 className="text-sm font-black text-main uppercase">Notifications</h4>
+                      <p className="text-[10px] text-muted font-bold uppercase tracking-widest mt-0.5">
                         {unreadCount > 0
                           ? `You have ${unreadCount} unread messages`
                           : "All caught up!"}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col items-end gap-1">
                       <button
-                        type="button"
                         onClick={markAllRead}
-                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:opacity-80 transition-opacity"
+                        className="text-[10px] font-black text-teal-600 hover:text-teal-500 transition-colors uppercase tracking-wider"
                       >
                         Mark all read
                       </button>
                       {notifications.length > 0 && (
                         <button
-                          type="button"
                           onClick={clearAll}
-                          className="text-xs font-semibold text-red-500 hover:text-red-400 transition-colors"
+                          className="text-[10px] font-black text-red-500 hover:text-red-600 transition-colors uppercase tracking-wider"
                         >
-                          Clear
+                          Clear All
                         </button>
                       )}
                     </div>
                   </div>
-                  <div className="max-h-[320px] overflow-y-auto custom-scrollbar">
+                  <div className="max-h-[350px] overflow-y-auto custom-scrollbar">
                     {notifLoading ? (
-                      <div
-                        className={`p-8 text-center text-xs ${
-                          isDark ? "text-zinc-400" : "text-slate-500"
-                        }`}
-                      >
+                      <div className="p-8 text-center text-xs text-muted">
                         Loading notifications...
                       </div>
                     ) : notifError ? (
-                      <div className="p-6 text-center">
+                      <div className="p-8 text-center">
                         <p className="text-xs text-red-500">{notifError}</p>
                         <button
                           type="button"
                           onClick={fetchNotifications}
-                          className={`mt-3 h-8 px-3 rounded-lg border text-xs font-medium ${controlSurface}`}
+                          className="mt-3 h-8 px-3 rounded-lg border border-border text-xs hover:bg-canvas-alt"
                         >
                           Retry
                         </button>
@@ -444,157 +311,98 @@ const Header = ({
                           key={notification.id}
                           type="button"
                           onClick={() => handleNotificationClick(notification)}
-                          className={`w-full text-left px-4 py-3 border-b transition-colors ${
-                            isDark
-                              ? "border-zinc-800/80 hover:bg-zinc-800/70"
-                              : "border-slate-100 hover:bg-slate-50"
-                          } ${
-                            notification.unread ? (isDark ? "bg-zinc-800/40" : "bg-blue-50/60") : ""
+                          className={`w-full text-left px-4 py-3 border-b border-border/30 hover:bg-canvas-alt transition ${
+                            notification.unread ? "bg-teal-500/5" : ""
                           }`}
                         >
-                          <p className="text-xs font-semibold">{notification.title}</p>
-                          <p
-                            className={`text-xs mt-0.5 ${
-                              isDark ? "text-zinc-400" : "text-slate-500"
-                            }`}
-                          >
-                            {notification.message}
-                          </p>
-                          <p
-                            className={`text-[10px] mt-1 ${
-                              isDark ? "text-zinc-500" : "text-slate-400"
-                            }`}
-                          >
-                            {notification.relativeTime ||
-                              formatRelativeTime(notification.createdAt)}
+                          <p className="text-xs font-bold">{notification.title}</p>
+                          <p className="text-xs text-muted mt-1">{notification.message}</p>
+                          <p className="text-[10px] text-muted mt-1">
+                            {formatRelativeTime(notification.createdAt)}
                           </p>
                         </button>
                       ))
                     ) : (
-                      <div className="p-10 text-center">
-                        <Flaticon
-                          name="bell"
-                          className={`text-2xl mb-3 ${isDark ? "text-zinc-500" : "text-slate-400"}`}
-                        />
-                        <p className="text-sm font-semibold">No Notifications</p>
-                        <p
-                          className={`text-xs mt-1 ${isDark ? "text-zinc-400" : "text-slate-500"}`}
-                        >
-                          Check back later for updates.
-                        </p>
+                      <div className="p-12 text-center">
+                        <div className="w-16 h-16 bg-canvas rounded-3xl flex items-center justify-center mx-auto mb-4 border border-border/50">
+                          <Bell className="w-8 h-8 text-muted/30" />
+                        </div>
+                        <p className="text-sm font-bold text-main">No Notifications</p>
+                        <p className="text-xs text-muted mt-1">Check back later for updates.</p>
                       </div>
                     )}
                   </div>
                 </div>
               )}
             </div>
-
             <Themetoggle />
 
             <div className="relative" ref={dropdownRef}>
               <button
-                onClick={() => {
-                  setDropdownOpen((prev) => !prev);
-                  setNotifOpen(false);
-                }}
-                aria-expanded={dropdownOpen}
-                aria-haspopup="menu"
-                className={`flex items-center gap-2.5 px-2 py-1 rounded-lg border transition-colors ${
-                  isDark
-                    ? "border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-100"
-                    : "border-slate-200 bg-white hover:bg-slate-50 text-slate-900"
-                }`}
+                onClick={() => setDropdownOpen((prev) => !prev)}
+                className="flex items-center space-x-3 p-1 pr-3 rounded-2xl hover:bg-canvas-alt transition-all border border-transparent hover:border-border group"
                 type="button"
               >
-                <img
-                  src={avatarUrl}
-                  className={`w-7 h-7 rounded-md object-cover border ${
-                    isDark ? "border-zinc-700" : "border-slate-200"
-                  }`}
-                  alt={displayName}
-                />
-                <span className="text-xs sm:text-sm font-semibold hidden md:inline">
-                  {displayName}
-                </span>
-                <Flaticon
-                  name="angle-small-down"
-                  className={`text-sm transition-transform duration-200 ${
-                    isDark ? "text-zinc-400" : "text-slate-500"
-                  } ${dropdownOpen ? "rotate-180" : ""}`}
-                />
+                <div className="w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center text-white text-sm font-black">
+                  SA
+                </div>
+                <span className="text-sm font-bold text-main hidden lg:block">Super Admin</span>
+                <ChevronDown className="w-4 h-4 text-muted transition-transform" />
               </button>
 
               {dropdownOpen && (
-                <div
-                  role="menu"
-                  className={`absolute right-0 mt-2.5 w-60 rounded-xl border z-[110] overflow-hidden ${popoverSurface}`}
-                >
-                  <div
-                    className={`p-4 border-b ${
-                      isDark ? "border-zinc-800 bg-zinc-900" : "border-slate-200 bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
+                <div className="absolute right-0 mt-4 w-72 bg-card/95 backdrop-blur-2xl border border-border/50 rounded-4xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] z-[110] overflow-hidden">
+                  <div className="p-6 bg-linear-to-br from-teal-500/10 via-blue-500/5 to-transparent border-b border-border/50">
+                    <div className="flex items-center space-x-4 mb-4">
                       <img
                         src={avatarUrl}
-                        className={`w-10 h-10 rounded-lg object-cover border ${
-                          isDark ? "border-zinc-700" : "border-slate-200"
-                        }`}
-                        alt={displayName}
+                        className="w-14 h-14 rounded-2xl shadow-xl border-2 border-white object-cover"
+                        alt="User"
                       />
                       <div className="min-w-0">
-                        <h4 className="text-sm font-bold truncate uppercase">{displayName}</h4>
-                        <p
-                          className={`text-[10px] font-semibold truncate uppercase tracking-wider mt-0.5 ${
-                            isDark ? "text-zinc-400" : "text-slate-500"
-                          }`}
-                        >
+                        <h4 className="text-sm font-black text-main truncate leading-tight uppercase">
+                          {displayName}
+                        </h4>
+                        <p className="text-[10px] text-muted font-bold truncate opacity-60 mt-0.5 uppercase tracking-widest">
                           {user?.role || "ADMIN"}
                         </p>
                       </div>
                     </div>
+                    <div className="flex items-center space-x-2 text-[10px] font-black bg-teal-500/10 text-teal-600 py-1.5 px-3 rounded-full w-fit uppercase">
+                      <ShieldCheck className="w-3 h-3" /> <span>Verified Profile</span>
+                    </div>
                   </div>
 
-                  <div className="p-1.5 space-y-0.5 text-left">
+                  <div className="p-3 text-left">
                     <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => navigateToPage("profile")}
-                      className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-xs font-semibold rounded-lg transition-colors ${
-                        isDark
-                          ? "text-zinc-200 hover:bg-zinc-800 hover:text-white"
-                          : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
+                      onClick={() => {
+                        navigate("/profile");
+                        setDropdownOpen(false);
+                      }}
+                      className="flex items-center w-full px-4 py-3.5 text-xs font-bold text-main hover:bg-teal-500 hover:text-white rounded-[1.2rem] transition-all group"
                     >
-                      <Flaticon name="user" className="text-sm" />
-                      <span>Profile</span>
+                      <User className="mr-3 w-4 h-4 group-hover:scale-110 transition-transform" />{" "}
+                      Profile
                     </button>
                     <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => navigateToPage("settings")}
-                      className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-xs font-semibold rounded-lg transition-colors ${
-                        isDark
-                          ? "text-zinc-200 hover:bg-zinc-800 hover:text-white"
-                          : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
+                      onClick={() => {
+                        navigate("/settings");
+                        setDropdownOpen(false);
+                      }}
+                      className="flex items-center w-full px-4 py-3.5 text-xs font-bold text-main hover:bg-teal-500 hover:text-white rounded-[1.2rem] transition-all group mt-1"
                     >
-                      <Flaticon name="settings" className="text-sm" />
-                      <span>Settings</span>
+                      <Settings className="mr-3 w-4 h-4 group-hover:rotate-45 transition-transform" />{" "}
+                      Settings
                     </button>
 
-                    <div
-                      className={`my-1.5 border-t ${isDark ? "border-zinc-800" : "border-slate-200"}`}
-                    />
+                    <div className="my-2 border-t border-border/50 mx-2" />
 
                     <button
-                      type="button"
-                      role="menuitem"
-                      onClick={openLogoutModal}
-                      className="flex items-center gap-2.5 w-full px-3 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-500 hover:text-white rounded-lg transition-colors"
+                      onClick={() => setShowLogoutConfirm(true)}
+                      className="flex items-center w-full px-4 py-3.5 text-xs font-black text-red-500 hover:bg-red-500 hover:text-white rounded-[1.2rem] transition-all group"
                     >
-                      <Flaticon name="exit" className="text-sm" />
-                      <span>Logout</span>
+                      <LogOut className="mr-3 w-4 h-4 group-hover:translate-x-1 transition-transform" />{" "}
+                      Logout
                     </button>
                   </div>
                 </div>
@@ -606,24 +414,20 @@ const Header = ({
 
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-          <div className={`border rounded-xl p-6 w-80 text-center ${popoverSurface}`}>
-            <Flaticon name="exit" className="text-2xl text-red-500 mb-3" />
-            <h3 className="text-base font-bold mb-1.5">Logout</h3>
-            <p className={`text-xs mb-5 ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-              Are you sure you want to logout?
-            </p>
-            <div className="flex gap-2.5">
+          <div className="bg-card border border-border/50 rounded-4xl shadow-2xl p-8 w-80 text-center">
+            <LogOut className="w-10 h-10 text-red-500 mx-auto mb-4" />
+            <h3 className="text-sm font-black uppercase tracking-tight text-main mb-2">Logout</h3>
+            <p className="text-xs text-muted mb-6">Are you sure you want to logout?</p>
+            <div className="flex gap-3">
               <button
-                type="button"
-                onClick={closeLogoutModal}
-                className={`flex-1 py-2.5 rounded-lg text-xs font-semibold border transition-colors ${controlSurface}`}
+                onClick={() => setShowLogoutConfirm(false)}
+                className="flex-1 py-3 rounded-[1.2rem] text-[10px] font-black uppercase tracking-widest border border-border hover:bg-canvas-alt transition-all"
               >
                 Cancel
               </button>
               <button
-                type="button"
                 onClick={confirmLogout}
-                className="flex-1 py-2.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition-colors"
+                className="flex-1 py-3 rounded-[1.2rem] text-[10px] font-black uppercase tracking-widest bg-red-500 text-white hover:bg-red-600 transition-all"
               >
                 Logout
               </button>
